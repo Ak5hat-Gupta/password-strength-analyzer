@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Password Strength Analyzer</title>
+<style>
+  :root {
+    --paper:   #ece3d0;
+    --card:    #faf5e9;
+    --ink:     #1c180f;
+    --ink-soft:#6b6353;
+    --line:    #1c180f;
+    --accent:  #c8502a;   /* terracotta */
+    --accent-2:#2f5d3f;   /* bottle green */
+    --note:    #f4e08a;   /* sticky-note yellow */
+
+    --s0: #b23b2e;  /* very weak */
+    --s1: #d97b34;  /* weak */
+    --s2: #e0b23a;  /* fair */
+    --s3: #6f9553;  /* good */
+    --s4: #2f7d4f;  /* strong */
+
+    --shadow: 5px 5px 0 var(--ink);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    color: var(--ink);
+    background-color: var(--paper);
+    background-image:
+      radial-gradient(rgba(28,24,15,.05) 1px, transparent 1px);
+    background-size: 22px 22px;
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    display: flex;
+    justify-content: center;
+    padding: 44px 18px 60px;
+  }
+  .app { width: 100%; max-width: 560px; }
+
+  /* ---------- Header ---------- */
+  header { margin-bottom: 22px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase;
+    background: var(--ink); color: var(--card);
+    padding: 5px 11px; border-radius: 999px;
+  }
+  header h1 {
+    font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    font-size: 40px; line-height: 1.02; margin: 14px 0 8px; letter-spacing: -0.6px;
+    font-weight: 700;
+  }
+  header h1 em { font-style: italic; color: var(--accent); }
+  header p { margin: 0; color: var(--ink-soft); font-size: 14px; max-width: 44ch; }
+
+  /* ---------- Card ---------- */
+  .card {
+    background: var(--card);
+    border: 2.5px solid var(--line);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+    padding: 26px 24px 24px;
+  }
+
+  label.tag {
+    display: block; font-size: 11px; font-weight: 700; letter-spacing: 1.2px;
+    text-transform: uppercase; color: var(--ink-soft); margin-bottom: 9px;
+  }
+  .input-row { display: flex; gap: 10px; }
+  input[type="text"], input[type="password"] {
+    flex: 1; min-width: 0;
+    background: #fffdf7; border: 2px solid var(--line); color: var(--ink);
+    border-radius: 10px; padding: 14px 15px; font-size: 16px;
+    font-family: "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace;
+    outline: none; transition: box-shadow .12s;
+  }
+  input::placeholder { color: #b3a98f; }
+  input:focus { box-shadow: 3px 3px 0 var(--accent); }
+
+  .btn {
+    border: 2px solid var(--line); background: var(--card); color: var(--ink);
+    border-radius: 10px; padding: 0 15px; font-size: 13px; font-weight: 700; cursor: pointer;
+    transition: transform .08s, box-shadow .08s, background .12s;
+    box-shadow: 2px 2px 0 var(--ink); white-space: nowrap;
+  }
+  .btn:hover { background: var(--note); }
+  .btn:active { transform: translate(2px, 2px); box-shadow: none; }
+
+  /* ---------- Meter ---------- */
+  .meter { margin-top: 24px; }
+  .segments { display: flex; gap: 6px; }
+  .segments span {
+    flex: 1; height: 16px; border: 2px solid var(--line); border-radius: 6px;
+    background: #efe7d5; transition: background .3s;
+  }
+  .meter-head {
+    display: flex; justify-content: space-between; align-items: baseline; margin-top: 12px;
+  }
+  .verdict {
+    font-family: "Iowan Old Style", Palatino, Georgia, serif;
+    font-size: 22px; font-weight: 700; font-style: italic;
+  }
+  .crack {
+    color: var(--ink-soft); font-size: 12px;
+    font-family: ui-monospace, Menlo, monospace;
+  }
+
+  /* ---------- Stats ---------- */
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin-top: 22px;
+    border: 2px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .stat { padding: 13px 8px; text-align: center; background: #fffdf7; }
+  .stat + .stat { border-left: 2px solid var(--line); }
+  .stat .v { font-family: ui-monospace, Menlo, monospace; font-size: 24px; font-weight: 700; line-height: 1; }
+  .stat .k { font-size: 10px; color: var(--ink-soft); text-transform: uppercase; letter-spacing: .8px; margin-top: 6px; }
+
+  /* ---------- Lists ---------- */
+  .section-title {
+    font-family: "Iowan Old Style", Palatino, Georgia, serif;
+    font-size: 16px; font-weight: 700; margin: 26px 0 12px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .section-title::after { content: ""; flex: 1; height: 2px; background: var(--line); opacity: .18; }
+
+  ul.checks, ul.tips { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  ul.checks li, ul.tips li {
+    display: flex; gap: 11px; align-items: flex-start; font-size: 14px; line-height: 1.35;
+    padding: 4px 0;
+  }
+  .mark {
+    flex: 0 0 22px; width: 22px; height: 22px; border-radius: 6px; border: 2px solid var(--line);
+    display: grid; place-items: center; margin-top: 1px;
+  }
+  .mark svg { width: 13px; height: 13px; }
+  .pass .mark { background: var(--s4); color: #fff; }
+  .fail .mark { background: #fffdf7; color: var(--accent); }
+  .tips .mark { background: var(--note); color: var(--ink); }
+  .empty { color: var(--ink-soft); font-size: 14px; padding: 2px 0; }
+
+  /* ---------- Suggestion (sticky note) ---------- */
+  .suggest {
+    margin-top: 20px; background: var(--note);
+    border: 2px solid var(--line); border-radius: 10px; box-shadow: 3px 3px 0 var(--ink);
+    padding: 14px; transform: rotate(-.5deg);
+  }
+  .suggest .lead { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 9px; }
+  .suggest-row { display: flex; align-items: center; gap: 8px; }
+  .suggest code {
+    flex: 1; min-width: 0; font-family: ui-monospace, Menlo, monospace; font-size: 15px; font-weight: 600;
+    color: var(--ink); word-break: break-all;
+  }
+  .suggest .btn { background: var(--card); box-shadow: 2px 2px 0 var(--ink); }
+  .suggest .btn:hover { background: #fffdf7; }
+
+  .foot { color: var(--ink-soft); font-size: 12px; margin-top: 22px; line-height: 1.55; }
+  .foot b { color: var(--ink); }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <span class="badge">● Runs 100% offline</span>
+    <h1>How <em>strong</em> is<br>your password?</h1>
+    <p>Type a password below. It's checked right here in your browser and never sent anywhere.</p>
+  </header>
+
+  <div class="card">
+    <label class="tag" for="pw">Password</label>
+    <div class="input-row">
+      <input id="pw" type="password" autocomplete="off" spellcheck="false" placeholder="Type or paste a password…" />
+      <button class="btn" id="toggle" type="button">Show</button>
+    </div>
+
+    <div class="meter">
+      <div class="segments" id="segments">
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <div class="meter-head">
+        <span class="verdict" id="verdict">—</span>
+        <span class="crack" id="crack">waiting for input…</span>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="v" id="stat-len">0</div><div class="k">Length</div></div>
+      <div class="stat"><div class="v" id="stat-entropy">0</div><div class="k">Bits</div></div>
+      <div class="stat"><div class="v" id="stat-pool">0</div><div class="k">Charset</div></div>
+    </div>
+
+    <div class="section-title">Requirements</div>
+    <ul class="checks" id="checks"></ul>
+
+    <div class="section-title">Make it stronger</div>
+    <ul class="tips" id="tips"><li class="empty">Start typing to see suggestions.</li></ul>
+
+    <div class="suggest" id="suggest-box" style="display:none;">
+      <div class="lead">✎ Try a passphrase instead</div>
+      <div class="suggest-row">
+        <code id="suggest"></code>
+        <button class="btn" id="copy" type="button">Copy</button>
+        <button class="btn" id="regen" type="button">↻</button>
+      </div>
+    </div>
+
+    <p class="foot">
+      Scored with <b>Shannon-style entropy</b> plus penalties for common passwords,
+      dictionary words, keyboard walks and repeats. Crack time assumes an offline
+      attacker at <b>~10 billion guesses/sec</b>.
+    </p>
+  </div>
+</div>
+
+<script>
+// ---------- Data ----------
+const COMMON = new Set([
+  "password","123456","123456789","12345678","12345","1234567","qwerty","abc123",
+  "111111","123123","admin","letmein","welcome","monkey","dragon","iloveyou",
+  "sunshine","princess","football","password1","000000","1234","qwerty123",
+  "1q2w3e4r","qwertyuiop","superman","trustno1","hello","login","master",
+  "passw0rd","zaq12wsx","god","test","guest","changeme","secret"
+]);
+const DICT = ["password","admin","welcome","dragon","master","shadow","letmein","monkey",
+  "sunshine","princess","summer","winter","spring","autumn","hello","love","money",
+  "ninja","superman","batman","football","baseball","soccer","hockey","computer"];
+const KEYBOARD = ["qwertyuiop","asdfghjkl","zxcvbnm","1234567890","qwerty","asdf","zxcv"];
+const SEQ = "abcdefghijklmnopqrstuvwxyz0123456789";
+
+// ---------- Analysis ----------
+function charsetSize(pw) {
+  let size = 0;
+  if (/[a-z]/.test(pw)) size += 26;
+  if (/[A-Z]/.test(pw)) size += 26;
+  if (/[0-9]/.test(pw)) size += 10;
+  if (/[^A-Za-z0-9]/.test(pw)) size += 33;
+  return size;
+}
+function hasSequence(pw) {
+  const low = pw.toLowerCase();
+  for (let i = 0; i < low.length - 2; i++) {
+    const a = SEQ.indexOf(low[i]);
+    if (a === -1) continue;
+    if (SEQ[a+1] === low[i+1] && SEQ[a+2] === low[i+2]) return true;
+    if (a >= 2 && SEQ[a-1] === low[i+1] && SEQ[a-2] === low[i+2]) return true;
+  }
+  return false;
+}
+function hasKeyboardWalk(pw) {
+  const low = pw.toLowerCase();
+  return KEYBOARD.some(k => {
+    for (let i = 0; i <= k.length - 3; i++) if (low.includes(k.slice(i, i + 3))) return true;
+    return false;
+  });
+}
+function hasRepeat(pw) { return /(.)\1\1/.test(pw); }
+function containsDictWord(pw) {
+  const low = pw.toLowerCase().replace(/[043175@$]/g, m => ({'0':'o','4':'a','3':'e','1':'i','7':'t','5':'s','@':'a','$':'s'}[m]||m));
+  return DICT.find(w => low.includes(w)) || null;
+}
+function estimateEntropy(pw) {
+  if (!pw) return 0;
+  const pool = charsetSize(pw) || 1;
+  let bits = pw.length * Math.log2(pool);
+  const uniqueRatio = new Set(pw).size / pw.length;
+  bits *= (0.55 + 0.45 * uniqueRatio);
+  if (hasSequence(pw)) bits *= 0.75;
+  if (hasKeyboardWalk(pw)) bits *= 0.7;
+  if (hasRepeat(pw)) bits *= 0.75;
+  if (containsDictWord(pw)) bits -= 10;
+  return Math.max(0, bits);
+}
+function crackTime(bits) {
+  return humanTime(Math.pow(2, bits) / 2 / 1e10);
+}
+function humanTime(sec) {
+  if (sec < 1e-3) return "instantly";
+  const units = [["century",3.15e9],["year",3.15e7],["month",2.63e6],["day",86400],["hour",3600],["minute",60],["second",1]];
+  for (const [name, s] of units) {
+    if (sec >= s) {
+      const n = sec / s;
+      if (n >= 1e6) return `${n.toExponential(1)} ${name}s`;
+      const r = Math.round(n);
+      return `${r.toLocaleString()} ${name}${r !== 1 ? "s" : ""}`;
+    }
+  }
+  return "less than a second";
+}
+
+const LEVELS = [
+  { min: 0,  label: "Very Weak", varc: "--s0" },
+  { min: 28, label: "Weak",      varc: "--s1" },
+  { min: 40, label: "Fair",      varc: "--s2" },
+  { min: 60, label: "Good",      varc: "--s3" },
+  { min: 80, label: "Strong",    varc: "--s4" },
+];
+function levelIndex(bits) {
+  let idx = 0;
+  LEVELS.forEach((l, i) => { if (bits >= l.min) idx = i; });
+  return idx;
+}
+
+function requirements(pw) {
+  return [
+    { ok: pw.length >= 12, text: "At least 12 characters" },
+    { ok: /[a-z]/.test(pw) && /[A-Z]/.test(pw), text: "Upper- and lower-case letters" },
+    { ok: /[0-9]/.test(pw), text: "Contains a number" },
+    { ok: /[^A-Za-z0-9]/.test(pw), text: "Contains a symbol" },
+    { ok: !COMMON.has(pw.toLowerCase()), text: "Not a well-known password" },
+    { ok: !hasRepeat(pw) && !hasSequence(pw) && !hasKeyboardWalk(pw), text: "No obvious patterns (abc, 111, qwerty)" },
+  ];
+}
+function tips(pw) {
+  const t = [];
+  if (pw.length < 12) t.push("Add more length — aim for 12+ characters (16+ is ideal).");
+  if (!/[A-Z]/.test(pw)) t.push("Mix in some upper-case letters.");
+  if (!/[0-9]/.test(pw)) t.push("Include at least one number.");
+  if (!/[^A-Za-z0-9]/.test(pw)) t.push("Add a symbol like !, @, # or %.");
+  if (COMMON.has(pw.toLowerCase())) t.push("This is one of the most common passwords — never use it.");
+  const w = containsDictWord(pw);
+  if (w) t.push(`Avoid dictionary words like “${w}”, even with letter substitutions.`);
+  if (hasRepeat(pw)) t.push("Avoid repeating the same character three or more times.");
+  if (hasSequence(pw)) t.push("Avoid sequences like “abc” or “123”.");
+  if (hasKeyboardWalk(pw)) t.push("Avoid keyboard walks like “qwerty” or “asdf”.");
+  if (t.length === 0) t.push("Great password! Use a password manager so you never have to reuse it.");
+  return t;
+}
+
+// ---------- Passphrase ----------
+const WORDS = ["falcon","copper","tangent","harbor","velvet","pixel","meadow","quartz",
+  "ember","nomad","cobalt","willow","cipher","lunar","garnet","thunder","orchid",
+  "basalt","zephyr","kelp","mango","raven","spruce","ionic","drift","onyx"];
+function randInt(max) { return crypto.getRandomValues(new Uint32Array(1))[0] % max; }
+function suggestPassphrase() {
+  const symbols = "!@#$%^&*?-+";
+  const pick = arr => arr[randInt(arr.length)];
+  const cap = w => w[0].toUpperCase() + w.slice(1);
+  return [cap(pick(WORDS)), pick(WORDS), cap(pick(WORDS))].join(pick("-_.")) + (randInt(90) + 10) + pick(symbols);
+}
+
+// ---------- Wiring ----------
+const $ = id => document.getElementById(id);
+const pw = $("pw"), verdict = $("verdict"), crack = $("crack");
+const segEls = [...$("segments").children];
+const checksEl = $("checks"), tipsEl = $("tips"), suggestBox = $("suggest-box"), suggestEl = $("suggest");
+
+const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>';
+const CROSS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>';
+const DOT   = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+
+function render() {
+  const v = pw.value;
+  const bits = estimateEntropy(v);
+  const idx = levelIndex(bits);
+  const lvl = LEVELS[idx];
+  const color = `var(${lvl.varc})`;
+
+  $("stat-len").textContent = v.length;
+  $("stat-entropy").textContent = Math.round(bits);
+  $("stat-pool").textContent = charsetSize(v);
+
+  segEls.forEach((s, i) => {
+    s.style.background = (v && i <= idx) ? color : "#efe7d5";
+  });
+
+  if (!v) {
+    verdict.textContent = "—"; verdict.style.color = "var(--ink-soft)";
+    crack.textContent = "waiting for input…";
+  } else {
+    verdict.textContent = lvl.label; verdict.style.color = color;
+    crack.textContent = "crack time ≈ " + crackTime(bits);
+  }
+
+  checksEl.innerHTML = requirements(v).map(r =>
+    `<li class="${r.ok ? "pass" : "fail"}"><span class="mark">${r.ok ? CHECK : CROSS}</span><span>${r.text}</span></li>`
+  ).join("");
+
+  tipsEl.innerHTML = !v
+    ? '<li class="empty">Start typing to see suggestions.</li>'
+    : tips(v).map(t => `<li><span class="mark">${DOT}</span><span>${t}</span></li>`).join("");
+}
+
+function newSuggestion() { suggestEl.textContent = suggestPassphrase(); suggestBox.style.display = "block"; }
+
+pw.addEventListener("input", render);
+$("toggle").addEventListener("click", () => {
+  const show = pw.type === "password";
+  pw.type = show ? "text" : "password";
+  $("toggle").textContent = show ? "Hide" : "Show";
+});
+$("copy").addEventListener("click", async () => {
+  await navigator.clipboard.writeText(suggestEl.textContent);
+  $("copy").textContent = "Copied!";
+  setTimeout(() => ($("copy").textContent = "Copy"), 1200);
+});
+$("regen").addEventListener("click", newSuggestion);
+
+render();
+newSuggestion();
+</script>
+</body>
+</html>
